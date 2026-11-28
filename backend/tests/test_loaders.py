@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest.mock import patch, MagicMock
 from langchain_core.documents import Document
 from backend.ingestion.loaders import Loaders
-file_path = r"place a file path"
+file_path = 'dummy.pdf'
 
 def test_load_documents_success(capsys):
     """
