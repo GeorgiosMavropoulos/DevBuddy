@@ -5,7 +5,7 @@ import time
 from dotenv import load_dotenv
 load_dotenv()
 class Embeddings:
-    def __init__(self,chunks,batch_size = 100):
+    def __init__(self,batch_size=100):
                
         
         """
@@ -21,20 +21,11 @@ class Embeddings:
         """
         #raise errors if chunks are missing or they're not string
 
-        if not isinstance(chunks, list) or not all(isinstance(c, str) for c in chunks):
-            raise TypeError(f"Chunks must be a valid list of strings, got: {type(chunks).__name__}")
-        
-        if not chunks or any(not c.strip() for c in chunks):
-            raise ValueError("Chunks list cannot be empty or contain blank strings.")
-        
-        if isinstance(batch_size, bool) or not isinstance(batch_size, int) or not (1 <= batch_size <= 100):
-            raise ValueError("batch_size must be an integer between 1 and 100.")
 
-        self.chunks = chunks
+        
         self.client = genai.Client()
         self.batch_size = batch_size
-        #call create embeddings method to transform the string
-        self.embeddings = self.create_embeddings(self.chunks)
+        
 
 
     def create_embeddings(self, chunks: list[str]) -> list[list[float]]:
