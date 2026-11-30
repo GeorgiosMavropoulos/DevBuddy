@@ -11,13 +11,21 @@ from pathlib import Path
 import docx2txt
 
 class Loaders:
-    def __init__(self):
+    def __init__(self,document):
      """Initialize GEMINI embedding model"""
+
+     #raise a value error if document is None and TypeError if document is not a valid string
+     if isinstance(document,bool) or not isinstance(document,str):
+        raise TypeError("Document's path must be a valid string")
+     if not isinstance(document,str) or not document.strip():
+        raise ValueError("Document's path is None")
+     
+     self.document = document
      self.path_file = "./data"  
      self.content = [] #store document's content   
  
 
-    def load_documents(self,document:str)->list[Document]:
+    def load_documents(self,document:str)->str:
        """
        Function to read the document and parse its content
        Validates document type and acts properly
@@ -27,7 +35,7 @@ class Loaders:
             document: str (filepath)
 
        Returns: 
-               document content: list[document]
+               document content: str
 
        Raises:
                      ValueError if the provided file path is wrong or not supported
