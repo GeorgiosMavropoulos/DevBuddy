@@ -1,3 +1,19 @@
+# Core & AI
+google-genai
+langchain-core
+langchain-text-splitters
+tavily-python
+tiktoken
+
+# Document Loaders
+docx2txt
+pypdf
+
+# Web & Utils
+pydantic
+python-dotenv
+requests
+=======
 
 greenlet==3.5.6
 pytest>=8.0.0
@@ -72,3 +88,6 @@ websockets==15.0.1
 Werkzeug==3.1.9
 zipp==3.23.1
 
+# Testing
+pytest
+pytest-cov
