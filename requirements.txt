@@ -5,15 +5,23 @@ langchain-text-splitters
 tavily-python
 tiktoken
 
+
 # Document Loaders
 docx2txt
 pypdf
 
 # Web & Utils
-Flask
 pydantic
 python-dotenv
 requests
+
+
+# Document Loaders
+docx2txt
+pypdf
+
+
+
 
 # Testing
 pytest
