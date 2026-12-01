@@ -6,9 +6,7 @@ validation logic, and exception handling behavior using `pytest` and `unittest.m
 """
 
 import pytest
-from pathlib import Path
 from unittest.mock import patch, MagicMock
-from langchain_core.documents import Document
 from backend.ingestion.loaders import Loaders
 file_path = 'dummy.pdf'
 
