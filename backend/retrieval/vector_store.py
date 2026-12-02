@@ -69,7 +69,7 @@ class VectorStore:
             raise ValueError(f"Invalid data. Please provide a clear string without whitespaces: {arg!r}")
 
     @staticmethod
-    def _validate_numerical_arguments(*args:str)->None:
+    def _validate_numerical_arguments(*args:int)->None:
         """
            Raise 
                 TypeError if arguments are not int or float
@@ -80,8 +80,8 @@ class VectorStore:
 
              if arg is None:
                 raise ValueError("Argument cannot be None")
-             if isinstance(arg, bool) or not isinstance(arg, (int, float)):
-                raise TypeError("Argument must be a numerical value (int or float)")
+             if isinstance(arg, bool) or not isinstance(arg, (int)):
+                raise TypeError("Argument must be a numerical value (int)")
              if not math.isfinite(arg) or arg < 0:
                 raise ValueError(f"{arg} must be a valid finite non-negative number")
     
