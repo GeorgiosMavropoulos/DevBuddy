@@ -20,6 +20,8 @@ requests
 docx2txt
 pypdf
 
+#DB 
+chromadb
 
 
 

@@ -94,8 +94,9 @@ def test_store_in_vector_db_happy_path(mock_isfile, mock_loaders, mock_text_spli
     store.store_in_vector_db("dummy_path.txt")
     mock_collection.upsert.assert_called_once()
 
+@patch("retrieval.vector_store.Embeddings")
 @patch("retrieval.vector_store.chromadb.PersistentClient")
-def test_store_in_vector_db_error_file_not_found(mock_persistent_client):
+def test_store_in_vector_db_error_file_not_found(mock_persistent_client, mock_embeddings):
     """Test that store_in_vector_db raises ValueError when file does not exist."""
     with patch("os.path.isfile", return_value=False):
         store = VectorStore(collection_name="test_col")
@@ -124,15 +125,17 @@ def test_retrieve_from_vector_happy_path(mock_isfile, mock_loaders, mock_text_sp
     assert result == "Retrieved chunk content"
     mock_collection.query.assert_called_once()
 
+@patch("retrieval.vector_store.Embeddings")
 @patch("retrieval.vector_store.chromadb.PersistentClient")
-def test_retrieve_from_vector_error_invalid_query(mock_persistent_client):
+def test_retrieve_from_vector_error_invalid_query(mock_persistent_client, mock_embeddings):
     """Test that retrieve_from_vector raises ValueError for invalid query string."""
     store = VectorStore(collection_name="test_col")
     with pytest.raises(ValueError):
         store.retrieve_from_vector(query="", number_results=1)
 
+@patch("retrieval.vector_store.Embeddings")
 @patch("retrieval.vector_store.chromadb.PersistentClient")
-def test_vector_store_init_chroma_error(mock_persistent_client):
+def test_vector_store_init_chroma_error(mock_persistent_client, mock_embeddings):
     """Test that VectorStore raises ChromaError when chroma client initialization fails."""
     mock_persistent_client.side_effect = Exception("DB error")
     with pytest.raises(ChromaError, match="Cannot initialize chroma client"):
