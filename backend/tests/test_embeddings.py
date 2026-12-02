@@ -14,7 +14,7 @@ from unittest.mock import MagicMock, patch
 from google.genai import errors
 from ingestion.embeddings import Embeddings
 
-
+@patch("ingestion.embeddings.genai.Client")
 def test_embeddings_initialization():
     """
     Test that the Embeddings class initializes successfully with default
