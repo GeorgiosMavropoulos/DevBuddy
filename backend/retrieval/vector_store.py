@@ -8,6 +8,7 @@ the store method from vector store
 """
 
 import chromadb
+import os
 from chromadb.errors import ChromaError, InvalidArgumentError
 import hashlib
 from backend.ingestion.loaders import Loaders
@@ -15,7 +16,7 @@ from backend.ingestion.embeddings import Embeddings
 from backend.ingestion.text_splitter import TextSplitter
 import math
 class VectorStore:
-    def __init__(self,chunk_size: int = 1000,chunk_overlap:int = 200, batch_size=100,persist_directory: str = "./chroma_db",):
+    def __init__(self, collection_name:str, chunk_size: int = 1000,chunk_overlap:int = 200, batch_size:int=100,persist_directory: str = "./chroma_db",):
         """Load document to get used as a parameter while initializing Loaders module, text/chunk_size/chunk_overlap will be used when
            text_splitter module will be initialized and chunks/batch_size to initialize embeddings
         """
@@ -27,21 +28,23 @@ class VectorStore:
 
         self.loader = Loaders()
         #validate string init args
-        VectorStore._validate_arguments(self.persist_directory)
+        VectorStore._validate_arguments(persist_directory)
 
         #use _validate_numerical_arguments(args) to raise TypeError or ValueError for not acceptable numerical values (int or float)
-        VectorStore._validate_numerical_arguments(self.chunk_size ,self.chunk_overlap, self.batch_size)
+        VectorStore._validate_numerical_arguments(chunk_size ,chunk_overlap, batch_size)
 
         self.text_splitter = TextSplitter()
         self.chunk_size = chunk_size
         self.chunk_overlap = chunk_overlap
         self.batch_size = batch_size
         self.persist_directory = persist_directory
-        self.emb = Embeddings()
+        self.emb = Embeddings(batch_size=self.batch_size)
 
         try:
-         self.chroma_client = chromadb.Client()
-         self.collection = self.chroma_client.create_collection(name="dev_dubby_collection")
+         self.chroma_client = chromadb.PersistentClient()
+
+         
+         self.collection = self.chroma_client.get_or_create_collection(name=collection_name)
 
         except Exception as e:
             raise ChromaError('Cannot initialize chroma client') from e
@@ -75,14 +78,12 @@ class VectorStore:
 
         for arg in args:
 
-            if not math.isfinite(arg):
-                raise ValueError(f"{arg} must be a valid finite number")
-            elif arg is None:
-                raise ValueError(f'{arg} cannot be empty')
-            
-            if not isinstance(arg, int) or not isinstance(arg,float):
-                raise TypeError('Argument must a numerical int or float')
-            
+             if arg is None:
+                raise ValueError("Argument cannot be None")
+             if isinstance(arg, bool) or not isinstance(arg, (int, float)):
+                raise TypeError("Argument must be a numerical value (int or float)")
+             if not math.isfinite(arg) or arg < 0:
+                raise ValueError(f"{arg} must be a valid finite non-negative number")
     
     
     
@@ -129,6 +130,10 @@ class VectorStore:
 
            #raise a value error if document hasn't been provided
            VectorStore._validate_arguments(document)
+
+           #raise ValueError if file does not exist
+           if not os.path.isfile(document):
+               raise ValueError('Error. The file you are looking for does not exist')
            
            #load document
            text = self.loader.load_documents(document=document)
@@ -161,6 +166,46 @@ class VectorStore:
                 raise RuntimeError(f"Failed to store document '{document}' in vector database: {e}") from e
 
 
+    def retrieve_from_vector(self,query:str,number_results=1)->str:
+        """
+           Retrieve data from chromadb
+           Args:
+                query ->str (user's query)
+                number_results -> int (default value = 2)
+
+           Returns:
+                   dict with nested lists (ids,metadata and text) converted to string
+
+           Raises:
+                  ValueError if argument is None  or has whitespaces
+                  ValueError if number_results is not a finite number
+                  TypeError if argument is not a string
+                  if number_results is not a valid integer
+                       
+                
+        
+        """
+        #validate query is a string, not None and does not contain whitespaces
+        VectorStore._validate_arguments(query)
+
+        #validate number_results is a finite valid positive integer
+        VectorStore._validate_numerical_arguments(number_results)
+
+        #convert query into embeddings
+        query_embs = self.emb.create_embeddings([query])
+        if isinstance(query_embs, str):
+            raise RuntimeError(f"Query embedding failed: {query_embs}")
+        
+        results = self.collection.query(
+                    query_embeddings=
+                        query_embs
+                    ,
+                    n_results=number_results
+                )
+
+        documents = results.get("documents") or [[]]
+        return "\n\n---\n\n".join(documents[0])
+        
 
 
 

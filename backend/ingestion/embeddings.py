@@ -3,6 +3,7 @@ from google import genai
 from google.genai import errors
 import time
 from dotenv import load_dotenv
+from google.genai import types
 load_dotenv()
 class Embeddings:
     def __init__(self,batch_size=100):
@@ -50,26 +51,31 @@ class Embeddings:
         for i in range(0, len(chunks), self.batch_size):
             batch = chunks[i : i + self.batch_size]
 
-        try:
+            try:
+
+                contents = [
+                    types.Content(parts=[types.Part.from_text(text=chunk)])
+                    for chunk in batch
+                ]
+                                
+                result = self.client.models.embed_content(
+                    model="gemini-embedding-2",
+                    contents=contents
+                )
+
+                #add the embeddings into the list
+                all_emb.extend(embedding.values for embedding in result.embeddings)
             
-            result = self.client.models.embed_content(
-                model="gemini-embedding-2",
-                contents=batch
-            )
+            except errors.APIError as e:
+                if e.code in (500, 503, 504):
+                    return f"Temporary error {e.code} ({e.status})"
+                
+            except ValueError as e:
+                return f"Invalid input data: {e}"
 
-            #add the embeddings into the list
-            all_emb.extend(embedding.values for embedding in result.embeddings)
-        
-        except errors.APIError as e:
-             if e.code in (500, 503, 504):
-                 return f"Temporary error {e.code} ({e.status})"
-             
-        except ValueError as e:
-            return f"Invalid input data: {e}"
-
-        #brief pause between batches to avoid 429 rate limits on free/low tiers
-        if i + self.batch_size < len(chunks):
-            time.sleep(0.1)
+            #brief pause between batches to avoid 429 rate limits on free/low tiers
+            if i + self.batch_size < len(chunks):
+                time.sleep(0.1)
 
 
         return all_emb
