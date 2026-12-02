@@ -113,7 +113,7 @@ class TextSplitter:
         
         #split text
         chunks = splitter.split_text(text)
-        #print number of chunks if succeed
-        print("📄 Number of Chunks:", len(chunks))
+        
+       
         return chunks
 

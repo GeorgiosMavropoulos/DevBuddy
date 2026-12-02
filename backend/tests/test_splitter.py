@@ -61,5 +61,5 @@ def test_split_text_reaches_print_state(capsys):
     
     captured = capsys.readouterr()
     assert len(chunks) > 0
-    assert "📄 Number of Chunks:" in captured.out
+   
     assert splitter._TextSplitter__validate__arg(None) is False
