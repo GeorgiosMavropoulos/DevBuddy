@@ -15,7 +15,7 @@ from google.genai import errors
 from ingestion.embeddings import Embeddings
 
 @patch("ingestion.embeddings.genai.Client")
-def test_embeddings_initialization():
+def test_embeddings_initialization(mock_genai_client):
     """
     Test that the Embeddings class initializes successfully with default
     and custom batch sizes.
