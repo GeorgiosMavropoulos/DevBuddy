@@ -1,13 +1,14 @@
 """This module contains the tools to allow the llm to create a code file and write inside code"""
 from langchain_core.tools import tool
+import os
 class CodeTool:
     def __init__(self):
         pass
 
-
+    @staticmethod
     @tool
     def create_code_file(filename: str, code: str)->str:
-        import os
+       
         """Creates a new file or overwrites an existing file with the provided code.
         
         Args:

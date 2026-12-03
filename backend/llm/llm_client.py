@@ -1,10 +1,15 @@
 """This Module instanciates the reusable LLM client"""
 from langchain_google_genai import ChatGoogleGenerativeAI
 import math
+import os
+from backend.tools.create_code_file import CodeTool
 from google.genai import errors
+from backend.prompts.code_prompt.code_prompt import CodePrompt
 from backend.api_errors.gemini_errors import GEMINI_ERROR_MAP
 from dotenv import load_dotenv
+from langchain.agents import create_agent
 load_dotenv()
+code_tools = CodeTool()
 class LLMClient:
     def __init__(self,model:str,temp:float,api_key:str):
 
@@ -16,14 +21,26 @@ class LLMClient:
         self.model = model
         self.temp = temp
         self.api_key = api_key
-
-
+        self.code_prompt = CodePrompt()
+        self.tools = [code_tools.create_code_file]
+        
         #instanciate the client
         self.client = ChatGoogleGenerativeAI(
                 model = self.model,
                 temperature=self.temp,
+               
                 google_api_key = self.api_key
             )
+
+        
+                    #create react agent
+         # Create the agent with tools, dynamic system_prompt
+        self.agent_coding = create_agent(
+            model=self.client,
+            tools=self.tools,
+            system_prompt=self.code_prompt.get_coding_prompt(available_tools=self.tools)
+            
+        )
 
         #fallback per HTTP code if status tring differs (e.g. "too many requests")
         self. HTTP_DEFAULT_MAP: dict[int, dict] = {
@@ -87,6 +104,17 @@ class LLMClient:
         )
 
 
+    def code_execution(self, user_input: str) -> str:
+        """Function to call the coding agent"""
+        if user_input is None:
+             raise ValueError('Please provide user input')
+        result = self.agent_coding.invoke({
+            "messages": [{"role": "user", "content": user_input}]
+        })
+        return result["messages"][-1].content #return the last message
+
+    
+    
     def chat_with_llm(self,question:str)->str:
          """Chat with llm"""
 
@@ -97,6 +125,16 @@ class LLMClient:
             #get response
             response = self.client.invoke(question)
 
+
+            #validate whether there is a tool call
+            if getattr(response, "tool_calls", None):
+                #get tool call
+                tool_call = response.tool_calls[0]
+                tool_name = tool_call["name"] #get tool call name
+
+                #if tool name is create_code_file execute the function
+                if tool_name == "create_code_file":
+                    return self.code_execution(question)
             #raise an error if empty response occurs
             if not response.text:
                 reason = (
@@ -105,6 +143,7 @@ class LLMClient:
                     else "UNKNOWN"
                 )
                 raise ValueError(f"Empty response. Finish reason: {reason}")
+            
             return response.text
             
          except errors.APIError as e:
@@ -125,7 +164,3 @@ class LLMClient:
 
 
 
-
-    
-
-    
