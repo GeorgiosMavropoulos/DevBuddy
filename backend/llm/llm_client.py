@@ -27,13 +27,10 @@ class LLMClient:
         #instanciate the client
         self.client = ChatGoogleGenerativeAI(
                 model = self.model,
-                temperature=self.temp,
-               
+                temperature=self.temp,               
                 google_api_key = self.api_key
-            )
-
-        
-                    #create react agent
+            )        
+               
          # Create the agent with tools, dynamic system_prompt
         self.agent_coding = create_agent(
             model=self.client,
@@ -42,10 +39,7 @@ class LLMClient:
             
         )
 
-        #fallback per HTTP code if status tring differs (e.g. "too many requests")
-        self. HTTP_DEFAULT_MAP: dict[int, dict] = {
-            code: info for (code, _), info in GEMINI_ERROR_MAP.items()
-        }
+       
 
     @staticmethod
     def _validate_init_args(model:str,temp:float,api_key:str)->None:
@@ -90,76 +84,7 @@ class LLMClient:
             raise ValueError('api_key cannot contain whitespaces')
 
   
-    def get_error_info(self,err: errors.APIError) -> dict:
-        """Returns GEMINI API error metadata"""
-        status = err.status or ""
-        return (
-            GEMINI_ERROR_MAP.get((err.code, status))
-            or self.HTTP_DEFAULT_MAP.get(err.code)
-            or {
-                "retryable": False,
-                "cause": f"Unhandled API error ({err.code} - {status}).",
-                "action": "Inspect error message and logs.",
-            }
-        )
 
-
-    def code_execution(self, user_input: str) -> str:
-        """Function to call the coding agent"""
-        if user_input is None:
-             raise ValueError('Please provide user input')
-        result = self.agent_coding.invoke({
-            "messages": [{"role": "user", "content": user_input}]
-        })
-        return result["messages"][-1].content #return the last message
-
-    
-    
-    def chat_with_llm(self,question:str)->str:
-         """Chat with llm"""
-
-         #raise an error if question is none, not a string
-         if not isinstance(question,str) or not question.strip() or question is None:
-              raise ValueError('Please provide a valid question. (no white spaces)')
-         try:
-            #get response
-            response = self.client.invoke(question)
-
-
-            #validate whether there is a tool call
-            if getattr(response, "tool_calls", None):
-                #get tool call
-                tool_call = response.tool_calls[0]
-                tool_name = tool_call["name"] #get tool call name
-
-                #if tool name is create_code_file execute the function
-                if tool_name == "create_code_file":
-                    return self.code_execution(question)
-            #raise an error if empty response occurs
-            if not response.text:
-                reason = (
-                    response.candidates[0].finish_reason
-                    if response.candidates
-                    else "UNKNOWN"
-                )
-                raise ValueError(f"Empty response. Finish reason: {reason}")
-            
-            return response.text
-            
-         except errors.APIError as e:
-
-              #call get_error_info function to diagnose failures
-              info = self.get_error_info(e)
-
-              #print the final error
-              print(
-                f"[Gemini Fatal Error] HTTP {e.code} ({e.status})\n"
-                f"  Cause : {info['cause']}\n"
-                f"  Action: {info['action']}\n"
-                f"  Detail: {e.message}"
-            )
-              raise
-              
 
 
 
