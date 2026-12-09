@@ -1,6 +1,8 @@
 """This module contains the workflow class with the main workflow function"""
 from langgraph.graph import StateGraph
-from backend.agents.agent_interface import CodingAgent, DocumentationWriter, TestWriter, State
+from backend.agents.coding_agent import CodingAgent, State
+from backend.agents.documentation_write import DocumentationWriter
+from backend.agents.test_writer import TestWriter
 
 class Workflow:
    def execute_workflow(self,agent_name: str):
