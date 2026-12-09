@@ -7,7 +7,9 @@ authors = [
     { name = "Supreme_Engineer98", email = "gmavropouloscoding@gmail.com" }
 ]
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "google-api-core>=2.46.0",
+]
 
 [project.scripts]
 devbuddy = "devbuddy:main"

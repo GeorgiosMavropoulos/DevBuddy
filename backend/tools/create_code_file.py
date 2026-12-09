@@ -5,8 +5,8 @@ class CodeTool:
     def __init__(self):
         pass
 
-    @staticmethod
     @tool
+    @staticmethod
     def create_code_file(filename: str, code: str)->str:
        
         """Creates a new file or overwrites an existing file with the provided code.
@@ -26,7 +26,7 @@ class CodeTool:
 
         
         try:
-            with open(code, 'w',encoding='utf-8') as file:
+            with open(filename, 'w',encoding='utf-8') as file:
                 file.write(code)
 
             return f"Success: Code written to '{filename}'."
