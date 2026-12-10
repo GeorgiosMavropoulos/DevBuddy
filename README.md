@@ -1,142 +1,197 @@
 # DevBuddy 🧑‍💻
 
-### Your AI-powered companion for understanding codebases.
+### A command-line (till now) coding agent that writes code, documentation and tests for you.
+### Final goal is to create a UI so simple vibe coders can use it.
 
-DevBuddy is an AI-powered developer assistant designed to make exploring, understanding, and debugging codebases easier.
+DevBuddy takes a software task in plain language, for example *"write a Pacman game trained with Q-learning"*, and uses Google Gemini to turn it into working code. The model does not just print code: it calls a **tool** that creates the source file on disk. Separate agents can then document the code and write unit tests for it.
 
-It combines **Retrieval-Augmented Generation (RAG)**, conversational memory, and AI agents to provide context-aware answers based on project documentation and source files.
-
-Instead of relying entirely on an LLM's general knowledge, DevBuddy retrieves relevant information from uploaded project files and uses it to generate more accurate, contextual responses.
-
-The goal is simple: make working with unfamiliar codebases feel less overwhelming.
+> **Status: in progress.** The code generation, documentation and test-writing agents work end to end. The document ingestion and vector search layer (RAG) is built and tested, but not yet connected to the agents.
 
 ---
 
-## ✨ Features
+## ✨ What it does
 
-- **Context-aware conversations** — Ask questions about your project and receive answers grounded in its documentation.
-- **Document ingestion** — Upload and process files such as PDF, Markdown, and TXT.
-- **Semantic search** — Find relevant information using embeddings and vector similarity.
-- **Conversational memory** — Maintain context across multiple messages.
-- **AI-powered debugging** — Analyze errors and receive explanations based on available project context.
-- **Code explanations** — Understand unfamiliar functions, concepts, and implementation details.
-- **AI agents and tools** — Use specialized tools to search documentation and analyze code.
-- **Source references** — Trace generated answers back to the relevant documents.
-- **Execution monitoring** — Track model calls, retrieval activity, latency, and token usage.
+- **Code Generator agent** writes code for your task in the language you ask for (It picks a language for you if you do not say).
+ It saves the result to a file using a `create_code_file` tool.
+- **Documentation Writer agent** reads the generated code and writes concise documentation.
+- **Test Writer agent** writes unit tests for the generated code.
+- **Full pipeline** runs all three in order: code → documentation → tests.
+- **Interactive CLI** where you type a task, pick an agent and see the output.
 
 ---
 
-## 🧠 How It Works
+## 🧠 How it works
 
-DevBuddy follows a Retrieval-Augmented Generation architecture combined with an agent-based workflow.
+The agents are nodes in a [LangGraph](https://langchain-ai.github.io/langgraph/) `StateGraph`. They share one typed state:
 
-### Document Processing
+```python
+class State(TypedDict):
+    task: str    # what the user asked for
+    code: str    # generated code
+    docs: str    # documentation and tests
+```
 
-1. Documents are loaded using LangChain document loaders.
-2. Text is divided into smaller chunks using text splitters.
-3. Embeddings are generated for each chunk.
-4. Vectors are stored in a vector database.
-5. Relevant information can later be retrieved through semantic search.
+The CLI picks which graph to build:
 
-### Question Answering
+| Choice | Agent(s) | Graph |
+|---|---|---|
+| `1` | Code Generator | `generate_code` |
+| `2` | Documentation Writer | `write_documentation` |
+| `3` | Test Writer | `write_tests` |
+| `4` | Full pipeline | `generate_code → write_documentation → write_tests` |
 
-1. A user submits a question.
-2. Conversational memory provides relevant chat context.
-3. An agent determines which tools or information are needed.
-4. A retriever searches the vector database for relevant context.
-5. An LCEL pipeline combines the retrieved context, prompt, and language model.
-6. An output parser structures the generated response.
-7. Callbacks monitor and log the execution process.
+### Tool calling
 
----
+The Code Generator binds the `create_code_file(filename, code)` tool to the model. A run looks like this:
 
-## 🏗️ Architecture & Technologies
+1. The system prompt asks the model to reason first (**Thought**), then call the tool, then check the result (**Observation**).
+2. The model answers with a tool call: a JSON object holding the file name and the complete code.
+3. DevBuddy runs the tool, which creates any missing folders and writes the file.
+4. The code is stored in the shared state, so the next agent can use it.
 
-| Component | Technology |
-|---|---|
-| Language | Python |
-| Backend | FastAPI |
-| LLM Framework | LangChain |
-| Language Models | OpenAI / Gemini |
-| Prompt Management | LangChain Prompt Templates |
-| Output Processing | LangChain Output Parsers |
-| Pipeline Composition | LCEL / Runnables |
-| Document Processing | LangChain Loaders & Splitters |
-| Embeddings | OpenAI Embeddings |
-| Vector Database | ChromaDB |
-| Retrieval | LangChain Retrievers |
-| Agents & Tools | LangChain |
-| Conversational Memory | LangChain Chat History |
-| Monitoring | LangChain Callbacks |
-| Frontend | React + Tailwind CSS |
-| Database | SQLite |
+The prompt also tells the model to write modular, documented code with error handling and validation, and not to run it.
 
----
+### Error handling
 
-## 🔗 LangChain Components
+- `LLMClient` validates the model name, temperature and API key before any request is made.
+- The Code Generator catches rate limits (`ResourceExhausted`), network or key errors and returns a readable message instead of crashing.
+- `gemini_errors.py` maps Gemini API status codes (400, 401, 429, 503 and others) to their cause, whether they can be retried and what to do.
 
-DevBuddy explores the core building blocks of the LangChain ecosystem:
+### Document ingestion and vector search (RAG layer)
 
-- **Models:** LLM integration and generation.
-- **Prompts:** Reusable, structured prompt templates.
-- **Output Parsers:** Structured response extraction.
-- **Runnables / LCEL:** Composable execution pipelines.
-- **Memory:** Context management across conversations.
-- **Document Loaders & Splitters:** Document ingestion and processing.
-- **Embeddings & Vector Stores:** Semantic representation and storage.
-- **Retrievers:** Contextual information retrieval.
-- **Chains:** Multi-step LLM workflows.
-- **Agents & Tools:** Tool selection and autonomous task execution.
-- **Callbacks:** Execution tracking, logging, and monitoring.
+This part loads project files and makes them searchable. It is tested, and it is the foundation for giving the agents knowledge of an existing codebase.
+
+1. `Loaders` reads `.pdf`, `.docx`, `.txt` and `.md` files.
+2. `TextSplitter` cuts the text into overlapping chunks (default 1000 characters, 200 overlap) with LangChain's `RecursiveCharacterTextSplitter`.
+3. `Embeddings` turns the chunks into vectors with the Gemini embedding model, in batches.
+4. `VectorStore` stores them in [ChromaDB](https://www.trychroma.com/) with deterministic SHA-256 chunk IDs, so storing the same file again updates it instead of duplicating it.
+5. `retrieve_from_vector(query)` embeds a question and returns the closest chunks.
 
 ---
 
-## 📁 Project Structure
+## 📁 Project structure
 
 ```text
 devbuddy/
-│
+├── inference/
+│   └── entry_point.py        # interactive CLI
+├── workflow/
+│   └── workflow.py           # builds the LangGraph graphs
 ├── backend/
-│   ├── ingestion/
-│   ├── retrieval/
-│   ├── chains/
 │   ├── agents/
-│   ├── prompts/
-│   ├── memory/
-│   ├── parsers/
-    ├── tools/
-│   ├── callbacks/
-│   ├── config.py
-│   └── main.py
-│
-├── frontend/
-│
-├── tests/
-    ├── test_loaders.py
-    ├── test_splitter.py
-│
-├── requirements.txt
-└── README.md
+│   │   ├── coding_agent.py          # code generation with tool calling
+│   │   ├── documentation_write.py   # documentation agent
+│   │   └── test_writer.py           # unit test agent
+│   ├── tools/create_code_file.py    # tool that writes files
+│   ├── prompts/code_prompt/         # system prompt of the coding agent
+│   ├── llm/llm_client.py            # Gemini client with input validation
+│   ├── state/state.py               # shared graph state
+│   ├── api_errors/gemini_errors.py  # Gemini error map
+│   ├── ingestion/                   # loaders, text splitter, embeddings
+│   ├── retrieval/vector_store.py    # ChromaDB storage and search
+│   └── tests/                       # pytest tests (31)
+├── pacman.py                 # example of code generated by DevBuddy
+└── .github/workflows/ci.yml  # runs pytest on every push and pull request
 ```
 
 ---
 
-## 🎯 Project Goals
+## 🛠️ Tech stack
 
-- Explore the practical implementation of LLM-powered applications.
-- Understand how RAG systems work beyond basic chatbot implementations.
-- Build modular and reusable LangChain pipelines.
-- Experiment with agent-based workflows and tool calling.
-- Combine semantic retrieval with conversational context.
-- Develop an application with a clean and intuitive user interface.
-
----
-
-## 🚀 Vision
-
-DevBuddy aims to bring together document intelligence, conversational AI, and developer productivity in one place.
-
-It's an exploration of how different LLM application components can work together to create something genuinely useful.
+| Area | Technology |
+|---|---|
+| Language | Python 3.13 |
+| Agent orchestration | LangGraph |
+| LLM framework | LangChain (`langchain-core`, tool calling) |
+| Model | Google Gemini (`langchain-google-genai`, `google-genai`) |
+| Embeddings | Gemini embeddings |
+| Vector database | ChromaDB |
+| Document parsing | `pypdf`, `docx2txt` |
+| Testing | pytest, pytest-cov |
+| CI | GitHub Actions, uv |
 
 ---
 
+## 🚀 Getting started
+
+### Requirements
+
+- Python 3.13
+- A [Gemini API key](https://aistudio.google.com/apikey)
+
+### Install
+
+```bash
+git clone https://github.com/GeorgiosMavropoulos/DevBuddy
+cd DevBuddy
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt langgraph langchain langchain-google-genai
+```
+
+### Configure
+
+Create a `.env` file in the project root:
+
+```env
+GEMINI_API_KEY=your_api_key
+MODEL=your_gemini_model_name
+```
+
+`MODEL` is the Gemini model ID that the agents use, for example one of the models listed in Google AI Studio.
+
+### Run
+
+```bash
+python -m inference.entry_point
+```
+
+```text
+ Enter software task or press /bye to exit: write a Pacman game trained with Q-learning
+
+Choose an agent:
+1. Code Generator - writes Python code for your task
+2. Documentation Writer -explains the code
+3. Test Writer - creates tests for the code
+4. Full Pipeline - does all of the above
+
+Select option (1-4): 4
+```
+
+Generated files are written relative to the folder you run the command from. `pacman.py` in this repository was produced this way.
+
+---
+
+## ✅ Tests and CI
+
+```bash
+pytest -v
+```
+
+The 31 tests cover the ingestion and storage layer, with Gemini and ChromaDB mocked:
+
+| File | Covers |
+|---|---|
+| `test_loaders.py` | file validation, PDF / DOCX / text loading, unsupported formats |
+| `test_splitter.py` | input validation and error handling of the text splitter |
+| `test_embeddings.py` | client setup, successful embedding and API errors |
+| `test_vector.py` | argument validation, chunk IDs, storing, retrieval and ChromaDB init errors |
+
+GitHub Actions installs the dependencies and runs `pytest` on every push and pull request.
+
+---
+
+## 🗺️ Roadmap
+
+- [ ] Connect retrieval to the agents so they can use the project's own files as context
+- [ ] A supervisor agent that picks and chains the other agents from the task itself
+- [ ] Tests for the agents, the workflow and the file-writing tool
+- [ ] Let the agent read the files it creates, check them, and fix errors on its own
+- [ ] Evaluation of generated code and retrieval quality
+- [  ] Create a user interface and ship it to the real world
+
+---
+
+## 📄 License
+
+MIT
