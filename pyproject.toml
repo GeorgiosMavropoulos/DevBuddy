@@ -4,10 +4,25 @@ version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
 authors = [
-    { name = "Supreme_Engineer98", email = "gmavropouloscoding@gmail.com" }
+    { name = "GeorgiosMavropoulos", email = "gmavropouloscoding@gmail.com" }
 ]
-requires-python = ">=3.13"
-dependencies = []
+requires-python = ">=3.11"
+dependencies = [
+    "chromadb",
+    "docx2txt",
+    "Flask",
+    "google-api-core>=2.46.0",
+    "google-genai",
+    "langchain-core",
+    "langchain-google-genai",
+    "langchain-text-splitters",
+    "pydantic",
+    "pypdf",
+    "python-dotenv",
+    "requests",
+    "tavily-python",
+    "tiktoken",
+]
 
 [project.scripts]
 devbuddy = "devbuddy:main"
@@ -15,3 +30,8 @@ devbuddy = "devbuddy:main"
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14.0"]
 build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+addopts = "--ignore=backend/agents/test_writer.py"
+
