@@ -4,24 +4,14 @@
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
 class TextSplitter:
-    def __init__(self,text,chunk_size,chunk_overlap):
+    def __init__(self,chunk_size=1000,chunk_overlap = 200):
 
-
-         #Validate that chunk_size and chunk_overlap are valid integers
-        self.__validate_chunk_size_chunk_overlap 
-        self.__validate__arg(text)
-
-        #validate that text is a valid string
-        self.text = text
-        self.chunk_size = chunk_size
-        self.chunk_overlap = chunk_overlap
-        # call the split text method
-        self.chunks = self.split_text(text,chunk_size,chunk_overlap)
-
+      self.__validate_chunk_size_chunk_overlap(chunk_size,chunk_overlap)
+      self.chunk_size = chunk_size
+      self.chunk_overlap = chunk_overlap
+       
     
-    
-    
-    
+  
     
     def __validate__arg(self,text:str)-> bool:
         """
@@ -123,7 +113,7 @@ class TextSplitter:
         
         #split text
         chunks = splitter.split_text(text)
-        #print number of chunks if succeed
-        print("📄 Number of Chunks:", len(chunks))
+        
+       
         return chunks
 

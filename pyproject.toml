@@ -7,7 +7,9 @@ authors = [
     { name = "GeorgiosMavropoulos", email = "gmavropouloscoding@gmail.com" }
 ]
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "google-api-core>=2.46.0",
+]
 
 [project.scripts]
 devbuddy = "devbuddy:main"
@@ -18,3 +20,17 @@ build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
+dependencies = [
+    "docx2txt",
+    
+    "google-genai",
+    "langchain-core",
+    "langchain-text-splitters",
+    "pydantic",
+    "pypdf",
+    "python-dotenv",
+    "requests",
+    "tavily-python",
+    "tiktoken",
+]
+

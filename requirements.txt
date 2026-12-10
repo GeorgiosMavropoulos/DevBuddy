@@ -91,3 +91,34 @@ zipp==3.23.1
 # Testing
 pytest
 pytest-cov
+# Core & AI
+google-genai
+langchain-core
+langchain-text-splitters
+tavily-python
+tiktoken
+
+
+# Document Loaders
+docx2txt
+pypdf
+
+# Web & Utils
+pydantic
+python-dotenv
+requests
+
+
+# Document Loaders
+docx2txt
+pypdf
+
+#DB 
+chromadb
+
+
+
+# Testing
+pytest
+pytest-cov
+
