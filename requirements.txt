@@ -1,30 +1,34 @@
 # Core & AI
 google-genai
 langchain-core
+langchain-google-genai
 langchain-text-splitters
 tavily-python
 tiktoken
 
 
+
 # Document Loaders
 docx2txt
 pypdf
 
+# Database
+chromadb
+
 # Web & Utils
+Flask
 pydantic
 python-dotenv
 requests
 
-
-# Document Loaders
-docx2txt
-pypdf
-
-#DB 
-chromadb
-
-
+# Data / Visualization / Game (keep only what your project imports)
+matplotlib
+numpy
+pillow
+pygame
+scipy
 
 # Testing
 pytest
 pytest-cov
+
