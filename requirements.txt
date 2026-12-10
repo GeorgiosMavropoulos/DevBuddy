@@ -1,9 +1,12 @@
 # Core & AI
 google-genai
 langchain-core
+langchain-google-genai
 langchain-text-splitters
 tavily-python
 tiktoken
+
+
 
 # Document Loaders
 docx2txt
@@ -28,3 +31,4 @@ scipy
 # Testing
 pytest
 pytest-cov
+
