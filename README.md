@@ -1,4 +1,4 @@
-# DevBuddy 🧑‍💻
+# DevBuddy 🧑‍💻 (In-progress)
 
 
 ### A command-line (till now) coding agent that writes code, documentation and tests for you.
