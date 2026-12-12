@@ -4,6 +4,7 @@ from backend.llm.llm_client import LLMClient
 from typing import  Dict
 from backend.tools.create_code_file import CodeTool
 from backend.state.state import State
+from langchain_core.messages import ToolMessage
 from backend.prompts.code_prompt.code_prompt import CodePrompt
 from google.api_core.exceptions import GoogleAPIError, ResourceExhausted, ServiceUnavailable
 class CodingAgent:
@@ -29,10 +30,40 @@ class CodingAgent:
         messages = [SystemMessage(content=self.code_prompt.get_coding_prompt(available_tools=tool_names)),
             HumanMessage(content=state['task'])]
 
+        
+        generated_files = []
+        final_text = ""
+        error = None
+
         try:
-         response = self.llm_with_tools.invoke(messages)
-         response = self.llm_with_tools.invoke(messages)
-         
+            ##validate whether a tool was requested
+                    for _ in range(20): 
+                         response =  self.llm_with_tools.invoke(messages) #new call on each round
+                         messages.append(response)  
+            
+                         #this means bot's task ended
+                         if not response.tool_calls:
+                             print(response.content)
+                             break
+                         for tool_call in response.tool_calls:
+                            if tool_call["name"] == "create_code_file":
+                                try:
+                                    tool_result = CodeTool.create_code_file.invoke(tool_call["args"])
+                                    generated_files.append(tool_call["args"])
+                                except Exception as e:
+                                    tool_result = f"Error: {e}"
+                            else:
+                                tool_result = f"Error: unknown tool {tool_call['name']}"
+            
+                            print(tool_result)
+            
+                            messages.append(
+                        ToolMessage(content=str(tool_result), tool_call_id=tool_call["id"])
+                    )
+            
+                    else:
+                            generated_code = str(response.content)                   
+               
 
         
         except ResourceExhausted:
@@ -44,21 +75,12 @@ class CodingAgent:
         except Exception as e:
             return {f"code":"Error: {e}"}
 
-        generated_code = ""
-        ##validate whether a tool was requested
-        if response.tool_calls:
-                        for tool_call in response.tool_calls:
-                            if tool_call["name"] == "create_code_file":
-                                args = tool_call["args"]
-                                generated_code = args.get("code", "")
-
-                                #execute the tool
-                                tool_result = CodeTool.create_code_file.invoke(args)
-                                print(tool_result)
-        else:
-                generated_code = str(response.content)
         
-        return {"code": generated_code}
+        parts = [f"# === {name} ===\n{code}" for name, code in generated_files]
+        if error:
+            parts.append(error)
+
+        return {"code": "\n\n".join(parts) or final_text}
 
 
 
