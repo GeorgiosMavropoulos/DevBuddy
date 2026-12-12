@@ -1,36 +1,74 @@
-"""This module contains the tools to allow the llm to create a code file and write inside code"""
-from langchain_core.tools import tool
+"""This module contains tools that allow the LLM to create and write code files, as well as read existing files.
+
+These methods are utilized by agents such as the coding agent and the test writer to read source code
+and write concrete implementation files or unit tests.
+"""
+
 import os
+from pathlib import Path
+from langchain_core.tools import tool
+
 class CodeTool:
+    """A collection of tools for file creation and reading operations used by agents."""
+    
     def __init__(self):
         pass
 
     @tool
     @staticmethod
-    def create_code_file(filename: str, code: str)->str:
-       
+    def create_code_file(filename: str, code: str) -> str:
         """Creates a new file or overwrites an existing file with the provided code.
-        
+
         Args:
             filename: The file path and name (e.g., 'main.py' or 'src/utils.py').
             code: The complete, runnable source code to write into the file.
+
+        Returns:
+            A success message or an error string if validation or writing fails.
         """
+        if not filename or not isinstance(filename, str) or not filename.strip():
+            return "Error: Please provide a valid, non-empty filename string."
+        
+        if code is None or not isinstance(code, str):
+            return "Error: Code content must be a valid string."
 
-        if filename is None:
-            return'Please provide filename'
-
-        #create a subdirectory if needs be
+        # Create subdirectories if necessary
         directory = os.path.dirname(filename)
         if directory:
-            os.makedirs(directory, exist_ok=True)
+            try:
+                os.makedirs(directory, exist_ok=True)
+            except OSError as e:
+                return f"Error: Cannot create directory '{directory}': {e}"
 
-        
         try:
-            with open(filename, 'w',encoding='utf-8') as file:
+            with open(filename, 'w', encoding='utf-8') as file:
                 file.write(code)
-
             return f"Success: Code written to '{filename}'."
         except IOError as e:
-            return f'Error, cannot write the code: {e}'
-            
-    
+            return f"Error, cannot write the code: {e}"
+
+
+    @tool
+    @staticmethod
+    def read_file(filename: str) -> str:
+        """Reads a file based on the given filename. Validates whether the file exists or not.
+
+        Args:
+            filename: The file path to read (str).
+
+        Returns:
+            The contents of the file as a string, or an error message if validation or reading fails.
+        """
+        if not filename or not isinstance(filename, str) or not filename.strip():
+            return "Error: Please provide a valid, non-empty filename string."
+
+        path_obj = Path(filename)
+        if not path_obj.is_file():
+            return f"Error: File not found or is not a valid file: '{filename}'"
+
+        try:
+            with open(filename, 'r', encoding='utf-8') as file:
+                content = file.read()
+            return content
+        except IOError as e:
+            return f"Error, cannot read the file: {e}"
