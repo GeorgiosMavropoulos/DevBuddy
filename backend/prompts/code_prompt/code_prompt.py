@@ -22,11 +22,14 @@ class CodePrompt:
         and do not create any file yet. For minor gaps, make a reasonable
         assumption and state it.
         2. Briefly plan the structure before writing.
-        3. Deliver the code by calling `create_code_file` for each file.
-        4. Check every tool result. If a call failed, fix the cause and retry once,
+        3. First call `add_step` for each planned step.
+        4. Deliver the code by calling `create_code_file` for each file.
+        5. Call `complete_step` with its 1-based index right after finishing each step.
+        6. Check every tool result. If a call failed, fix the cause and retry once,
         then report the error.
-        5. Reply with a short summary: the files created and what each one does,
+        7. Reply with a short summary: the files created and what each one does,
         how to run the program, and any assumptions.
+
 
         ## Code requirements
         - Organize code into classes where this is idiomatic for the language;
