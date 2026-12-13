@@ -1,5 +1,6 @@
 """This is the main entry point of the CLI"""
 from workflow.workflow import Workflow
+from backend.tools.checklist_tools import ChecklistTool
 import uuid
 workflow = Workflow()
 
@@ -29,5 +30,10 @@ while True:
         is_first_turn = False
 
     out = workflow.execute_workflow(agent_choice).invoke(state, config=config)
+    if out.get("error"):
+        print(f"\nError: {out['error']}")
+
+    print("\nChecklist:")
+    print(ChecklistTool.format_checklist(out.get("checklist", [])))
 
    
