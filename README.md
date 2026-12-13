@@ -36,7 +36,9 @@ The goal is simple: make working with unfamiliar codebases less overwhelming thr
 
 - **Retrieval-Augmented Generation (RAG)** — Ground generated responses in relevant project context.
 
-- **Conversational memory** — Maintain context across multiple messages and conversations.
+- **Conversational memory** — Maintain context across multiple messages and conversations using checkpoints.
+
+- **Display checklist** - Displays a checklist with completed tasks.
 
 - **Multi-agent orchestration** — Coordinate specialized AI agents to handle different developer tasks.
 
