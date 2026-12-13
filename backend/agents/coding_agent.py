@@ -14,12 +14,40 @@ class CodingAgent:
         temp = 0.5
         self.llm = LLMClient(model,temp,api_key)
 
-        self.tools = [CodeTool.create_code_file]
-
+       
+        
         self.code_prompt = CodePrompt()
-
+        self.code_tool = CodeTool()
+        self.tools =[self.code_tool.create_code_file]
         #bind the tool
         self.llm_with_tools = self.llm.client.bind_tools(self.tools)
+
+
+    def _execute_tool_call(self, tool_call: Dict, generated_files: list[Dict]) -> ToolMessage:
+        """
+           Executes a tool call when it's called. Contains the if/else logic between tools and throws
+           an exeception ofr an unknown tool or a general one if tool fails to execute
+
+           Args:
+                   tool_call: Call to a specific tool (dict[str,str])
+                   generated_files: The code files the model generated list(dict[str,str])
+
+            Returns:
+                    A ToolMessage type hint so the system can read tool's json.
+        """
+        tool_name = tool_call["name"]
+        tool_args = tool_call["args"]
+
+        if tool_name == "create_code_file":
+            try:
+                tool_result = CodeTool.create_code_file.invoke(tool_args)
+                generated_files.append(tool_args)
+            except Exception as e:
+                tool_result = f"Error: {e}"
+        else:
+            tool_result = f"Error: unknown tool {tool_name}"
+
+        return ToolMessage(content=str(tool_result), tool_call_id=tool_call["id"])
 
     def generate_code(self, state: State) -> Dict:
 
@@ -41,34 +69,24 @@ class CodingAgent:
                          response =  self.llm_with_tools.invoke(messages) #new call on each round
                          messages.append(response)  
             
-                         #this means bot's task ended
+                         #this means bot's task ended and returns the response
                          if not response.tool_calls:
-                             print(response.content)
-                             break
+                             return {"code":response.content}
+                            
+                         
+                         #if tool call was requested
                          for tool_call in response.tool_calls:
-                            if tool_call["name"] == "create_code_file":
-                                try:
-                                    tool_result = CodeTool.create_code_file.invoke(tool_call["args"])
-                                    generated_files.append(tool_call["args"])
-                                except Exception as e:
-                                    tool_result = f"Error: {e}"
-                            else:
-                                tool_result = f"Error: unknown tool {tool_call['name']}"
-            
-                            print(tool_result)
-            
-                            messages.append(
-                        ToolMessage(content=str(tool_result), tool_call_id=tool_call["id"])
-                    )
-            
-                    else:
-                            generated_code = str(response.content)                   
-               
+                            #if bot requested to call create_code_file
+                             tool_message = self._execute_tool_call(tool_call, generated_files)
+                                       
+                         #append the tool message response in message's list
+                         messages.append(tool_message)          
+                  
 
         
-        except ResourceExhausted:
+        except ResourceExhausted as e:
             # 429 Too Many Requests / Quota exceeded
-            return {"code": "Error: Rate limit."}
+            return {"code": "Error: Rate limit:{e}."}
         except (ServiceUnavailable, GoogleAPIError) as e:
             #network problem or wrong api key
             return {f"code":"Error: wrong api key or network error: {e}"}
