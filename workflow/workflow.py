@@ -1,11 +1,24 @@
 """This module contains the workflow class with the main workflow function"""
 from langgraph.graph import StateGraph
 from backend.agents.coding_agent import CodingAgent, State
+from langgraph.checkpoint.memory import InMemorySaver
 from backend.agents.documentation_write import DocumentationWriter
 from backend.agents.test_writer import TestWriter
 
 class Workflow:
+
+   def __init__(self):
+      #create the checkpoint
+      self.checkpoint= InMemorySaver()
+
    def execute_workflow(self,agent_name: str):
+    """
+       Executes the requested workflow. Accepts the chosen agent, initializes the StateGraph and execute the
+       workflow.
+       Args:
+            agent_name: chosen agent from the menu (str)
+    """
+    
 
     g = StateGraph(State)
     code_agent, doc_agent, test_agent = CodingAgent(), DocumentationWriter(), TestWriter()
@@ -30,5 +43,5 @@ class Workflow:
         g.add_edge("generate_code", "write_documentation")
         g.add_edge("write_documentation", "write_tests")
 
-    return g.compile()
+    return g.compile(checkpointer=self.checkpointer)
   
