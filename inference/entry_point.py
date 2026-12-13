@@ -1,7 +1,11 @@
 """This is the main entry point of the CLI"""
 from workflow.workflow import Workflow
+import uuid
 workflow = Workflow()
 
+thread_id = str(uuid.uuid4())
+config = {"configurable": {"thread_id": thread_id}}
+is_first_turn = True
 while True:
     task = input(" Enter software task or press /bye to exit: ")
     if task.lower() == '/bye':
@@ -13,12 +17,17 @@ while True:
     print("3. Test Writer - creates tests for the code")
     print("4. Full Pipeline - does all of the above\n")
     
-    agent_choice = input("Select option (1-4): ")
-    
+    agent_choice = input("Select option (1-4): ").strip()
+    while agent_choice not in {"1", "2", "3", "4"}:
+        agent_choice = input("Please choose between 1-4: ").strip()
 
+    state = {"task": task}
+    if is_first_turn:
+        state["code"] = ""
+        state["docs"] = ""
+        #state["checklist"] = []
+        is_first_turn = False
 
-    state = {"task": task, "code": "", "docs": ""}
-    out = workflow.execute_workflow(agent_choice).invoke(state)
+    out = workflow.execute_workflow(agent_choice).invoke(state, config=config)
 
-    print("\n=== CODE ===\n", out.get("code", ""))
-    print("\n=== DOCUMENTATION & TESTS ===\n", out.get("docs", ""))
+   

@@ -14,8 +14,6 @@ class CodingAgent:
         temp = 0.5
         self.llm = LLMClient(model,temp,api_key)
 
-       
-        
         self.code_prompt = CodePrompt()
         self.code_tool = CodeTool()
         self.tools =[self.code_tool.create_code_file]
@@ -50,7 +48,14 @@ class CodingAgent:
         return ToolMessage(content=str(tool_result), tool_call_id=tool_call["id"])
 
     def generate_code(self, state: State) -> Dict:
-
+        """Calls the coder to generate code files. Uses the State accepts user's prompt + system's prompt and returns LLM's response.
+           Calls _execute_tool_call to execute tool call if any. 
+           Args:
+                state: State from State graph which contains task,code docs. This agent only returns the code to the task output.
+           
+           Returns: 
+                    Dictionary: [state,written code]
+        """
         #create a dynamic string with available tools
         tool_names = ", ".join([t.name for t in self.tools])
 

@@ -43,5 +43,5 @@ class Workflow:
         g.add_edge("generate_code", "write_documentation")
         g.add_edge("write_documentation", "write_tests")
 
-    return g.compile(checkpointer=self.checkpointer)
+    return g.compile(checkpointer=self.checkpoint)
   
