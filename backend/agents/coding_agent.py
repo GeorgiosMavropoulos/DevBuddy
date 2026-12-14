@@ -127,6 +127,7 @@ class CodingAgent:
                          if not response.tool_calls:
                              return {
                             "code": response.content,
+                            "generated_files": [f["filename"] for f in generated_files],
                             "checklist": checklist,
                             "messages": new_messages,
                         }

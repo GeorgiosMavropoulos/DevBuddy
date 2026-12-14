@@ -28,7 +28,9 @@ class LLMClient:
         self.client = ChatGoogleGenerativeAI(
                 model = self.model,
                 temperature=self.temp,               
-                google_api_key = self.api_key
+                google_api_key = self.api_key,
+                timeout=60,
+                max_retries=2
             )        
                
          # Create the agent with tools, dynamic system_prompt
