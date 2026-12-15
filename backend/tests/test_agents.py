@@ -74,4 +74,6 @@ def test_test_writer(mock_llm_client_cls):
 
     result = writer.write_tests(state)
     assert "def test_foo()" in result["code"]
+
+    assert "messages" in result
     assert "messages" in result
