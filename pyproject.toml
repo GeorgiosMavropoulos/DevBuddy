@@ -40,4 +40,8 @@ addopts = "--ignore=backend/agents/test_writer.py"
 dev = [
     "pytest>=9.2.0",
 ]
-
+[tool.uv]
+required-environments = [
+    "sys_platform == 'linux' and platform_machine == 'x86_64'",
+    "sys_platform == 'win32' and platform_machine == 'AMD64'",
+]
