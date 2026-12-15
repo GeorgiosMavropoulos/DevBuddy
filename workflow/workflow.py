@@ -13,7 +13,7 @@ from backend.agents.documentation_write import DocumentationWriter
 from backend.agents.test_writer import TestWriter
 from backend.state.state import State
 
-
+from backend.clean_old_files.clean_old_files_ttl import cleanup_old_workspaces
 class Workflow:
     """Builds and compiles LangGraph workflows for single or chained agents."""
 
@@ -25,6 +25,7 @@ class Workflow:
         """
         self.checkpoint = InMemorySaver()
         self.workdir = workdir
+        cleanup_old_workspaces("generated", max_age_seconds=3600)
 
     def execute_workflow(self, agent_name: str):
         """Build and compile the StateGraph for the selected workflow option.
