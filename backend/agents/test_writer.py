@@ -13,6 +13,7 @@ from langchain_core.messages import ToolMessage
 from langchain_core.messages import AnyMessage, HumanMessage, SystemMessage, ToolMessage
 from typing import List
 class TestWriter:
+    __test__ = False
     def __init__(self):
           model = os.getenv('MODEL')
           api_key = os.getenv('GEMINI_API_KEY')
