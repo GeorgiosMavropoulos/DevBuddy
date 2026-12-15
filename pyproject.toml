@@ -13,6 +13,7 @@ dependencies = [
     "Flask",
     "google-api-core>=2.46.0",
     "google-genai",
+    "langchain>=1.7.0",
     "langchain-core",
     "langchain-google-genai",
     "langchain-text-splitters",
@@ -34,4 +35,9 @@ build-backend = "uv_build"
 [tool.pytest.ini_options]
 pythonpath = ["."]
 addopts = "--ignore=backend/agents/test_writer.py"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
 
