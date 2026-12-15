@@ -1,61 +1,88 @@
-"""This module contains tools that allow the LLM to create and write code files, as well as read existing files.
+"""Tools allowing LLM agents to safely create, read, and inspect code files.
 
-These methods are utilized by agents such as the coding agent and the test writer to read source code
-and write concrete implementation files or unit tests.
+All file operations are strictly confined to a designated workspace directory
+(defaulting to `generated/`) to stay synchronized with `CodeExecutionTool` and
+prevent path-traversal access to the host project.
 """
 
-import os
 from pathlib import Path
-from langchain_core.tools import tool
+from langchain_core.tools import StructuredTool
+
 
 class CodeTool:
-    """A collection of tools for file creation and reading operations used by agents."""
-    
-    def __init__(self):
-        pass
+    """Provides sandboxed file creation, reading, and test-summary tools."""
 
-   
-    @staticmethod
-    @tool
-    def create_code_file(filename: str, code: str) -> str:
-        """Creates a new file  file with the provided code.
+    def __init__(self, workdir: str | Path = "generated") -> None:
+        """Initialize `CodeTool` bound to a specific workspace directory.
 
         Args:
-            filename: The file path and name (e.g., 'main.py' or 'src/utils.py').
+            workdir: Base folder where all generated files are stored and read.
+                Must match the `workdir` used by `CodeExecutionTool`.
+        """
+        self.workdir = Path(workdir).resolve()
+        self.workdir.mkdir(parents=True, exist_ok=True)
+
+    def _resolve_safe_path(self, filename: str) -> Path | None:
+        """Resolve `filename` inside `self.workdir` and block path traversal."""
+        if not filename or not isinstance(filename, str) or not filename.strip():
+            return None
+        target = (self.workdir / filename).resolve()
+        if not target.is_relative_to(self.workdir) or target == self.workdir:
+            return None
+        return target
+
+    def create_code_file(self, filename: str, code: str) -> str:
+        """Create or overwrite a file inside the workspace with the given code.
+
+        Args:
+            filename: Relative file path inside the workspace (e.g., 'main.py'
+                or 'src/utils.py').
             code: The complete, runnable source code to write into the file.
 
         Returns:
             A success message or an error string if validation or writing fails.
         """
-        if not filename or not isinstance(filename, str) or not filename.strip():
-            return "Error: Please provide a valid, non-empty filename string."
-        
+        target = self._resolve_safe_path(filename)
+        if target is None:
+            return f"Error: Invalid or unsafe filename '{filename}'."
+
         if code is None or not isinstance(code, str):
             return "Error: Code content must be a valid string."
 
-        # Create subdirectories if necessary
-        directory = os.path.dirname(filename)
-        if directory:
-            try:
-                os.makedirs(directory, exist_ok=True)
-            except OSError as e:
-                return f"Error: Cannot create directory '{directory}': {e}"
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(code, encoding="utf-8")
+            rel_path = target.relative_to(self.workdir).as_posix()
+            return f"Success: Code written to '{rel_path}'."
+        except OSError as e:
+            return f"Error: Cannot write code to '{filename}': {e}"
+
+    def read_file(self, filename: str) -> str:
+        """Read a file from the workspace directory.
+
+        Args:
+            filename: Relative path of the file inside the workspace.
+
+        Returns:
+            The contents of the file as a string, or an error message.
+        """
+        target = self._resolve_safe_path(filename)
+        if target is None:
+            return f"Error: Invalid or unsafe filename '{filename}'."
+
+        if not target.is_file():
+            return f"Error: File not found: '{filename}'."
 
         try:
-            with open(filename, 'a', encoding='utf-8') as file:
-                file.write(code)
-            return f"Success: Code written to '{filename}'."
-        except IOError as e:
-            return f"Error, cannot write the code: {e}"
+            return target.read_text(encoding="utf-8")
+        except OSError as e:
+            return f"Error: Cannot read file '{filename}': {e}"
 
-    
-    @staticmethod
-    @tool
-    def display_covered_testing(test_cases: list[str]) -> str:
+    def display_covered_testing(self, test_cases: list[str]) -> str:
         """Format all covered test cases into a numbered list.
 
         Args:
-            test_cases: A list of test case descriptions covered by the test suite.
+            test_cases: A list of test case descriptions covered by the suite.
 
         Returns:
             A numbered string listing all covered test cases, or an error message.
@@ -71,31 +98,65 @@ class CodeTool:
 
         return "\n".join(cleaned)
 
+    def edit_file(self, filename: str, old_code: str, new_code: str) -> str:
+        """Replace a specific, unique snippet of code inside an existing file.
 
-
-
-    
-    @staticmethod
-    @tool
-    def read_file(filename: str) -> str:
-        """Reads a file based on the given filename. Validates whether the file exists or not.
+        Use this tool to fix bugs or update parts of a file without rewriting
+        the entire file. Read the file first with `read_file` to make sure
+        `old_code` matches the exact text and indentation.
 
         Args:
-            filename: The file path to read (str).
+            filename: Relative path of the file inside the workspace.
+            old_code: The exact existing code block to replace. Must appear
+                exactly once in the file.
+            new_code: The replacement code block.
 
         Returns:
-            The contents of the file as a string, or an error message if validation or reading fails.
+            A success message or a descriptive error if the file is missing,
+            `old_code` is not found, or `old_code` matches multiple locations.
         """
-        if not filename or not isinstance(filename, str) or not filename.strip():
-            return "Error: Please provide a valid, non-empty filename string."
+        target = self._resolve_safe_path(filename)
+        if target is None:
+            return f"Error: Invalid or unsafe filename '{filename}'."
 
-        path_obj = Path(filename)
-        if not path_obj.is_file():
-            return f"Error: File not found or is not a valid file: '{filename}'"
+        if not target.is_file():
+            return f"Error: File not found: '{filename}'."
+
+        if not old_code or not isinstance(old_code, str):
+            return "Error: 'old_code' must be a non-empty string."
+
+        if new_code is None or not isinstance(new_code, str):
+            return "Error: 'new_code' must be a valid string."
 
         try:
-            with open(filename, 'r', encoding='utf-8') as file:
-                content = file.read()
-            return content
-        except IOError as e:
-            return f"Error, cannot read the file: {e}"
+            content = target.read_text(encoding="utf-8")
+        except OSError as e:
+            return f"Error: Cannot read file '{filename}': {e}"
+
+        occurrences = content.count(old_code)
+        if occurrences == 0:
+            return (
+                f"Error: 'old_code' was not found in '{filename}'. "
+                "Call `read_file` first to verify exact text and indentation."
+            )
+        if occurrences > 1:
+            return (
+                f"Error: 'old_code' matched {occurrences} locations in '{filename}'. "
+                "Include more surrounding lines so the match is unique."
+            )
+
+        updated_content = content.replace(old_code, new_code, 1)
+        try:
+            target.write_text(updated_content, encoding="utf-8")
+            rel_path = target.relative_to(self.workdir).as_posix()
+            return f"Success: Edited '{rel_path}'."
+        except OSError as e:
+            return f"Error: Cannot write changes to '{filename}': {e}"
+
+    def as_tools(self) -> list[StructuredTool]:
+        """Expose all file and reporting methods as LangChain tools."""
+        return [
+            StructuredTool.from_function(self.create_code_file),
+            StructuredTool.from_function(self.read_file),
+            StructuredTool.from_function(self.display_covered_testing),
+        ]

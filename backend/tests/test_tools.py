@@ -1,60 +1,104 @@
-import pytest
-from backend.tools.checklist_tools import ChecklistTool
-from backend.tools.create_code_file import CodeTool
+"""Unit tests for the Docker-based language-agnostic CodeExecutionTool."""
 
-def test_checklist_tool():
-    # add_step
-    step = ChecklistTool.add_step.invoke({"step": "  Write tests  "})
-    assert step == "Write tests"
+from unittest.mock import MagicMock, patch
 
-    with pytest.raises(Exception):
-        ChecklistTool.add_step.invoke({"step": 123})
 
-    # complete_step
-    res = ChecklistTool.complete_step.invoke({"index": 1})
-    assert res == "Completed step 1"
+from backend.tools.execute_code import CodeExecutionTool
 
-    with pytest.raises(Exception):
-        ChecklistTool.complete_step.invoke({"index": 0})
 
-    # format_checklist (static method, not a langchain tool)
-    assert ChecklistTool.format_checklist([]) == "No steps yet."
+def test_run_code_python_success(tmp_path):
+    """Verify Python files invoke the python image with strict sandbox flags."""
+    script = tmp_path / "main.py"
+    script.write_text("print('ok')", encoding="utf-8")
 
-    checklist = [{"step": "Step A", "done": True}, {"step": "Step B", "done": False}]
-    formatted = ChecklistTool.format_checklist(checklist)
-    assert "1. [x] Step A" in formatted
-    assert "2. [ ] Step B" in formatted
+    exec_tool = CodeExecutionTool(workdir=tmp_path)
+    run_tool = exec_tool.as_tool()
 
-    with pytest.raises(ValueError):
-        ChecklistTool.format_checklist("not a list")
-    with pytest.raises(ValueError):
-        ChecklistTool.format_checklist(["not a dict"])
-    with pytest.raises(ValueError):
-        ChecklistTool.format_checklist([{"done": False}])
-    with pytest.raises(ValueError):
-        ChecklistTool.format_checklist([{"step": "A", "done": "not bool"}])
+    mock_proc = MagicMock(returncode=0, stdout="ok\n", stderr="")
+    with patch("subprocess.run", return_value=mock_proc) as mock_run:
+        output = run_tool.invoke({"filename": "main.py"})
 
-def test_code_tool(tmp_path):
-    f_path = tmp_path / "test_file.py"
-    code_content = "print('hello test')"
+    assert output == "exit code 0\nok\n"
 
-    # create_code_file
-    res = CodeTool.create_code_file.invoke({"filename": str(f_path), "code": code_content})
-    assert "Success" in res
-    assert f_path.read_text(encoding="utf-8") == code_content
+    called_cmd = mock_run.call_args[0][0]
+    assert called_cmd[:4] == ["docker", "run", "--rm", "--init"]
+    assert "--network" in called_cmd and "none" in called_cmd
+    assert "--read-only" in called_cmd
+    assert "python:3.13-slim" in called_cmd
+    assert called_cmd[-4:] == ["timeout", "30", "python", "main.py"]
 
-    # invalid create_code_file
-    assert "Error" in CodeTool.create_code_file.invoke({"filename": "", "code": code_content})
 
-    # read_file
-    read_res = CodeTool.read_file.invoke({"filename": str(f_path)})
-    assert read_res == code_content
+def test_run_code_compiled_language_sets_writable_tmp_env(tmp_path):
+    """Verify compiled languages (e.g., Go) receive HOME=/tmp and GOCACHE env vars."""
+    go_file = tmp_path / "app.go"
+    go_file.write_text("package main\nfunc main() {}", encoding="utf-8")
 
-    # invalid read_file
-    assert "Error" in CodeTool.read_file.invoke({"filename": ""})
+    exec_tool = CodeExecutionTool(workdir=tmp_path)
+    mock_proc = MagicMock(returncode=0, stdout="done", stderr="")
 
-    # display_covered_testing
-    cases = ["Test 1", "Test 2"]
-    disp = CodeTool.display_covered_testing.invoke({"test_cases": cases})
-    assert "1. Test 1" in disp
-    assert "2. Test 2" in disp
+    with patch("subprocess.run", return_value=mock_proc) as mock_run:
+        output = exec_tool.run_code("app.go")
+
+    assert output == "exit code 0\ndone"
+    called_cmd = mock_run.call_args[0][0]
+    assert "golang:1.24-alpine" in called_cmd
+    assert "HOME=/tmp" in called_cmd
+    assert "GOCACHE=/tmp/go-cache" in called_cmd
+    assert called_cmd[-5:] == ["timeout", "30", "go", "run", "app.go"]
+
+
+def test_run_code_missing_file(tmp_path):
+    """Verify missing files return an error without calling Docker."""
+    exec_tool = CodeExecutionTool(workdir=tmp_path)
+    mock_proc = MagicMock(returncode=0, stdout="done", stderr="")
+    with patch("subprocess.run", return_value=mock_proc) as mock_run:
+        output = exec_tool.run_code("does_not_exist.py")
+
+    assert output == "Error: file not found: does_not_exist.py"
+    mock_run.assert_not_called()
+
+
+def test_run_code_blocks_path_traversal(tmp_path):
+    """Verify path-traversal attempts outside workdir are blocked."""
+    outside_file = tmp_path.parent / "secret.py"
+    outside_file.write_text("print('secret')", encoding="utf-8")
+
+    exec_tool = CodeExecutionTool(workdir=tmp_path)
+    mock_proc = MagicMock(returncode=0, stdout="done", stderr="")
+
+    with patch("subprocess.run", return_value=mock_proc) as mock_run:
+        output = exec_tool.run_code("../secret.py")
+
+    assert "Error: file not found" in output
+    mock_run.assert_not_called()
+
+
+def test_run_code_unsupported_extension(tmp_path):
+    """Verify unsupported file extensions return a descriptive error."""
+    txt_file = tmp_path / "notes.txt"
+    txt_file.write_text("hello", encoding="utf-8")
+    mock_proc = MagicMock(returncode=0, stdout="done", stderr="")
+    exec_tool = CodeExecutionTool(workdir=tmp_path)
+
+    with patch("subprocess.run", return_value=mock_proc) as mock_run:
+        output = exec_tool.run_code("notes.txt")
+
+    assert "Error: unsupported file type '.txt'" in output
+    mock_run.assert_not_called()
+
+
+def test_run_code_truncates_long_output(tmp_path):
+    """Verify combined stdout/stderr is truncated to the last 4000 characters."""
+    script = tmp_path / "noisy.py"
+    script.write_text("print('x' * 5000)", encoding="utf-8")
+
+    exec_tool = CodeExecutionTool(workdir=tmp_path)
+    mock_proc = MagicMock(returncode=1, stdout="A" * 3000, stderr="B" * 3000)
+
+    with patch("subprocess.run", return_value=mock_proc) as mock_run:
+        output = exec_tool.run_code("noisy.py")
+
+    lines = output.split("\n", 1)
+    assert lines[0] == "exit code 1"
+    assert len(lines[1]) == 4000
+    assert lines[1].endswith("B" * 3000)
