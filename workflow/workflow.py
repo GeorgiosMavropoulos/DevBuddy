@@ -1,47 +1,72 @@
-"""This module contains the workflow class with the main workflow function"""
-from langgraph.graph import StateGraph
-from backend.agents.coding_agent import CodingAgent, State
+"""Workflow orchestration module for code, documentation, and test generation.
+
+This module defines `Workflow`, which builds and compiles LangGraph execution
+graphs for running individual agents or the full end-to-end pipeline with
+in-memory state checkpointing.
+"""
+
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import StateGraph
+
+from backend.agents.coding_agent import CodingAgent
 from backend.agents.documentation_write import DocumentationWriter
 from backend.agents.test_writer import TestWriter
+from backend.state.state import State
+
 
 class Workflow:
+    """Builds and compiles LangGraph workflows for single or chained agents."""
 
-   def __init__(self):
-      #create the checkpoint
-      self.checkpoint= InMemorySaver()
+    def __init__(self, workdir: str = "generated") -> None:
+        """Initialize the workflow manager with an in-memory checkpointer.
 
-   def execute_workflow(self,agent_name: str):
-    """
-       Executes the requested workflow. Accepts the chosen agent, initializes the StateGraph and execute the
-       workflow.
-       Args:
-            agent_name: chosen agent from the menu (str)
-    """
-    
+        Args:
+            workdir: Shared workspace directory passed to the agents.
+        """
+        self.checkpoint = InMemorySaver()
+        self.workdir = workdir
 
-    g = StateGraph(State)
-    code_agent, doc_agent, test_agent = CodingAgent(), DocumentationWriter(), TestWriter()
+    def execute_workflow(self, agent_name: str):
+        """Build and compile the StateGraph for the selected workflow option.
 
-    if agent_name == "1":  
-        g.add_node("generate_code", code_agent.generate_code)
-        g.set_entry_point("generate_code")
+        Args:
+            agent_name: Menu selection (`"1"` for code, `"2"` for docs,
+                `"3"` for tests, `"4"` for full pipeline).
 
-    elif agent_name == "2": 
-        g.add_node("write_documentation", doc_agent.write_documentation)
-        g.set_entry_point("write_documentation")
+        Returns:
+            A compiled LangGraph runnable configured with `self.checkpoint`.
 
-    elif agent_name == "3": 
-        g.add_node("write_tests", test_agent.write_tests)
-        g.set_entry_point("write_tests")
+        Raises:
+            ValueError: If `agent_name` is not one of `"1"`, `"2"`, `"3"`, `"4"`.
+        """
+        g = StateGraph(State)
+        code_agent = CodingAgent(workdir=self.workdir)
+        doc_agent = DocumentationWriter()  # πέρασε workdir=self.workdir αν το δέχεται
+        test_agent = TestWriter(workdir=self.workdir)
 
-    elif agent_name == "4": 
-        g.add_node("generate_code", code_agent.generate_code)
-        g.add_node("write_documentation", doc_agent.write_documentation)
-        g.add_node("write_tests", test_agent.write_tests)
-        g.set_entry_point("generate_code")
-        g.add_edge("generate_code", "write_documentation")
-        g.add_edge("write_documentation", "write_tests")
+        if agent_name == "1":
+            g.add_node("generate_code", code_agent.generate_code)
+            g.set_entry_point("generate_code")
 
-    return g.compile(checkpointer=self.checkpoint)
-  
+        elif agent_name == "2":
+            g.add_node("write_documentation", doc_agent.write_documentation)
+            g.set_entry_point("write_documentation")
+
+        elif agent_name == "3":
+            g.add_node("write_tests", test_agent.write_tests)
+            g.set_entry_point("write_tests")
+
+        elif agent_name == "4":
+            g.add_node("generate_code", code_agent.generate_code)
+            g.add_node("write_documentation", doc_agent.write_documentation)
+            g.add_node("write_tests", test_agent.write_tests)
+            g.set_entry_point("generate_code")
+            g.add_edge("generate_code", "write_documentation")
+            g.add_edge("write_documentation", "write_tests")
+
+        else:
+            raise ValueError(
+                f"Invalid agent_name '{agent_name}'. Expected '1', '2', '3', or '4'."
+            )
+
+        return g.compile(checkpointer=self.checkpoint)
