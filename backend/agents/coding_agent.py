@@ -99,8 +99,8 @@ class CodingAgent:
         print(f"[tool] {tool_name}({tool_args}) -> {tool_result}")
         return ToolMessage(content=str(tool_result), tool_call_id=tool_call["id"])
 
-    def generate_code(self, state: State) -> Dict:
-        """Run the coding agent loop to produce and verify code files."""
+    async def generate_code(self, state: State) -> Dict:
+        """Run the coding agent loop asynchronously to stream and verify code files."""
         tool_names = ", ".join(self.tools_by_name.keys())
         checklist = [dict(item) for item in state.get("checklist", [])]
 
@@ -121,7 +121,9 @@ class CodingAgent:
 
         try:
             for _ in range(20):
-                response = self.llm_with_tools.invoke(messages)
+                response = None
+                async for chunk in self.llm_with_tools.astream(messages):
+                    response = chunk if response is None else response + chunk
                 messages.append(response)
                 new_messages.append(response)
 
