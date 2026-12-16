@@ -1,3 +1,11 @@
+"""Unit tests for the coding, documentation, and test-writing agents.
+
+Coding and test-writing agents consume streamed async LLM responses, so their
+tests mock ``astream`` with an async generator and execute the agent coroutine
+through ``asyncio.run``.
+"""
+
+import asyncio
 import pytest
 from unittest.mock import MagicMock, patch
 from backend.agents.coding_agent import CodingAgent
@@ -13,7 +21,12 @@ def test_coding_agent(mock_llm_client_cls):
     mock_response = MagicMock()
     mock_response.tool_calls = []
     mock_response.content = "print('generated code')"
-    mock_llm_instance.client.bind_tools.return_value.invoke.return_value = mock_response
+
+    # Async generator emulating astream yielding a single response chunk.
+    async def fake_astream(*args, **kwargs):
+        yield mock_response
+
+    mock_llm_instance.client.bind_tools.return_value.astream = fake_astream
 
     agent = CodingAgent()
     state: State = {
@@ -25,7 +38,8 @@ def test_coding_agent(mock_llm_client_cls):
         "error": ""
     }
 
-    result = agent.generate_code(state)
+    # The agent method is now async, so run it to completion on an event loop.
+    result = asyncio.run(agent.generate_code(state))
     assert result["code"] == "print('generated code')"
     assert "messages" in result
 
@@ -59,7 +73,12 @@ def test_test_writer(mock_llm_client_cls):
     mock_response = MagicMock()
     mock_response.tool_calls = []
     mock_response.content = "def test_foo(): assert True"
-    mock_llm_instance.client.bind_tools.return_value.invoke.return_value = mock_response
+
+    # Async generator emulating astream yielding a single response chunk.
+    async def fake_astream(*args, **kwargs):
+        yield mock_response
+
+    mock_llm_instance.client.bind_tools.return_value.astream = fake_astream
 
     writer = TestWriter()
     state: State = {
@@ -72,7 +91,8 @@ def test_test_writer(mock_llm_client_cls):
         "generated_files": []
     }
 
-    result = writer.write_tests(state)
+    # The agent method is now async, so run it to completion on an event loop.
+    result = asyncio.run(writer.write_tests(state))
     assert "def test_foo()" in result["code"]
 
     assert "messages" in result

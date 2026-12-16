@@ -99,8 +99,8 @@ class TestWriter:
         print(f"[tool] {tool_name}({tool_args}) -> {tool_result}")
         return ToolMessage(content=str(tool_result), tool_call_id=tool_call["id"])
 
-    def write_tests(self, state: State) -> Dict:
-        """Read generated source files, author unit tests, and return updated state."""
+    async def write_tests(self, state: State) -> Dict:
+        """Asynchronously stream, author, and return unit tests for generated files."""
         tool_names = ", ".join(self.tools_by_name.keys())
         checklist = [dict(item) for item in state.get("checklist", [])]
         code_files = state.get("generated_files", [])
@@ -122,7 +122,9 @@ class TestWriter:
 
         try:
             for _ in range(20):
-                response = self.llm_with_tools.invoke(messages)
+                response = None
+                async for chunk in self.llm_with_tools.astream(messages):
+                    response = chunk if response is None else response + chunk
                 messages.append(response)
                 new_messages.append(response)
 

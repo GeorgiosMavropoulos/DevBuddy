@@ -35,7 +35,8 @@ class Workflow:
                 `"3"` for tests, `"4"` for full pipeline).
 
         Returns:
-            A compiled LangGraph runnable configured with `self.checkpoint`.
+            A compiled LangGraph runnable configured with `self.checkpoint`
+            and usable with asynchronous streaming APIs such as `astream`.
 
         Raises:
             ValueError: If `agent_name` is not one of `"1"`, `"2"`, `"3"`, `"4"`.
