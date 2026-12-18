@@ -128,14 +128,23 @@ class TestWriter:
                 messages.append(response)
                 new_messages.append(response)
 
+                #convert the response to a str just to be sure because gemini returns errors in dict format
+                final_text = (
+                                                response.content
+                                                if isinstance(response.content, str)
+                                                else "".join(
+                                                    block.get("text", "") if isinstance(block, dict) else str(block)
+                                                    for block in response.content
+                                                )
+                                            )
+                
                 if not response.tool_calls:
-                    all_files = list(dict.fromkeys([*code_files, *created_test_files]))
-                    return {
-                        "code": response.content,
-                        "generated_files": all_files,
-                        "checklist": checklist,
-                        "messages": new_messages,
-                    }
+                                    return {
+                                        "code": final_text,
+                                        "generated_files": code_files,
+                                        "checklist": checklist,
+                                        "messages": new_messages,
+                                    }
 
                 for tool_call in response.tool_calls:
                     tool_message = self._execute_tool_call(

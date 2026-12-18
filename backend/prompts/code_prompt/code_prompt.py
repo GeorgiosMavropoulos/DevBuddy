@@ -39,6 +39,7 @@ class CodePrompt:
             Use the language the user requests. If none is given, infer it from context,
             otherwise use Python. Follow that language's established conventions
             and style guide (e.g., PEP 8 for Python).
+            Always use `run_ls` to read the current directory.
 
             ## Workflow
             1. If a missing detail would significantly change the solution, ask the user
@@ -58,6 +59,7 @@ class CodePrompt:
             8. Reply with a short summary: the files created, what each one does,
                the verification results from `run_code`, how to run the program,
                and any assumptions.
+               9. Run the `run_ls` tool to make sure you created the correct file/files.
 
             ## Code requirements
             - Organize code into classes where this is idiomatic for the language;
