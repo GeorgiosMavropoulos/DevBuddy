@@ -27,6 +27,7 @@ from backend.prompts.test_code_prompt.tester_prompt import TestPrompt
 from backend.state.state import State
 from backend.tools.checklist_tools import ChecklistTool
 from backend.tools.create_code_file import CodeTool
+from backend.tools.tool_thought import ThoughtTool
 
 
 class TestWriter:
@@ -48,6 +49,7 @@ class TestWriter:
             *self.testing_tool.as_tools(),  # create_code_file, edit_file, read_file, display_covered_testing
             ChecklistTool.add_step,
             ChecklistTool.complete_step,
+            ThoughtTool.tool_thought,   # tool_thought (prints reasoning to terminal)
         ]
         self.tools_by_name = {t.name: t for t in self.tools}
 
@@ -81,6 +83,10 @@ class TestWriter:
                 else:
                     tool_result = f"Error: invalid step index {tool_args['index']}"
 
+            elif tool_name == "tool_thought":
+                # Prints the agent's reasoning to the terminal for the user.
+                tool_result = tool_obj.invoke(tool_args)
+
             else:
                 # Handles create_code_file, edit_file, read_file, display_covered_testing
                 tool_result = tool_obj.invoke(tool_args)
@@ -96,7 +102,6 @@ class TestWriter:
         except Exception as e:
             tool_result = f"Error: {e}"
 
-        print(f"[tool] {tool_name}({tool_args}) -> {tool_result}")
         return ToolMessage(content=str(tool_result), tool_call_id=tool_call["id"])
 
     async def write_tests(self, state: State) -> Dict:
