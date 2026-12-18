@@ -4,7 +4,7 @@ All file operations are strictly confined to a designated workspace directory
 (defaulting to `generated/`) to stay synchronized with `CodeExecutionTool` and
 prevent path-traversal access to the host project.
 """
-
+import subprocess
 from pathlib import Path
 from langchain_core.tools import StructuredTool
 
@@ -98,6 +98,21 @@ class CodeTool:
 
         return "\n".join(cleaned)
 
+    
+    def run_ls(self, directory_path: str = ".") -> str:
+        """List available files and folders inside a workspace directory."""
+        if directory_path in ("", "."):
+            target = self.workdir
+        else:
+            target = self._resolve_safe_path(directory_path)
+
+        if target is None or not target.is_dir():
+            return f"Error: Directory not found or outside workspace: '{directory_path}'."
+
+        items = sorted(p.name + ("/" if p.is_dir() else "") for p in target.iterdir())
+        return "\n".join(items) if items else "(empty directory)"
+
+
     def edit_file(self, filename: str, old_code: str, new_code: str) -> str:
         """Replace a specific, unique snippet of code inside an existing file.
 
@@ -159,4 +174,6 @@ class CodeTool:
             StructuredTool.from_function(self.create_code_file),
             StructuredTool.from_function(self.read_file),
             StructuredTool.from_function(self.display_covered_testing),
+            StructuredTool.from_function(self.run_ls),
+            StructuredTool.from_function(self.edit_file),
         ]
