@@ -22,6 +22,7 @@ from backend.state.state import State
 from backend.tools.checklist_tools import ChecklistTool
 from backend.tools.execute_code import CodeExecutionTool
 from backend.tools.create_code_file import CodeTool
+from backend.tools.tool_thought import ThoughtTool
 
 
 class CodingAgent:
@@ -47,6 +48,7 @@ class CodingAgent:
             self.exec_tool.as_tool(),    # run_code
             ChecklistTool.add_step,
             ChecklistTool.complete_step,
+            ThoughtTool.tool_thought,   # tool_thought (prints reasoning to terminal)
         ]
         # Map tool names to StructuredTool objects for clean invocation
         self.tools_by_name = {t.name: t for t in self.tools}
@@ -81,6 +83,10 @@ class CodingAgent:
                 else:
                     tool_result = f"Error: invalid step index {tool_args['index']}"
 
+            elif tool_name == "tool_thought":
+                # Prints the agent's reasoning to the terminal for the user.
+                tool_result = tool_obj.invoke(tool_args)
+
             else:
                 # Handles create_code_file, edit_file, read_file, run_code, etc.
                 tool_result = tool_obj.invoke(tool_args)
@@ -96,7 +102,6 @@ class CodingAgent:
         except Exception as e:
             tool_result = f"Error: {e}"
 
-        print(f"[tool] {tool_name}({tool_args}) -> {tool_result}")
         return ToolMessage(content=str(tool_result), tool_call_id=tool_call["id"])
 
     async def generate_code(self, state: State) -> Dict:
