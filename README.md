@@ -1,4 +1,4 @@
-# DevBuddy 🧑‍💻
+# Oh-My-Code 🧑‍💻
 
 ### Your AI-powered multi-agent companion for code generation, documentation, testing, and retrieval.
 DevBuddy takes a software task in plain language, for example *"write a Pacman game trained with Q-learning"*, and uses Google Gemini to turn it into working code. 
